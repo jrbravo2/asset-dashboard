@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>군 생활 자산 대시보드</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">₩</span>
+        <div>
+          <h1 class="brand-title">군 생활 자산 대시보드</h1>
+          <p class="brand-sub">장병내일준비적금 · 투자 · 전역일 자산 전망</p>
+        </div>
+      </div>
+
+      <div class="header-status" id="headerStatus">
+        <div class="dday-box">
+          <span class="dday-badge" id="headerDday">전역일 미설정</span>
+          <span class="progress-text" id="headerProgressText">프로필에서 날짜를 입력하세요</span>
+        </div>
+        <div class="progress-bar-wrap" aria-label="복무 진행률">
+          <div class="progress-bar-fill" id="headerProgressBar" style="width: 0%"></div>
+        </div>
+      </div>
+    </div>
+
+    <nav class="tab-nav" aria-label="주요 메뉴">
+      <div class="container tab-list" role="tablist">
+        <button class="tab-btn active" role="tab" aria-selected="true" data-tab="dashboard">대시보드</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="savings">적금·예금</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="investments">투자</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="history">자산 기록</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="backup">프로필·백업</button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="container main-content">
+    <!-- 보안 & 사지방 안내 배너 -->
+    <div class="notice-strip" role="note">
+      <span class="notice-item"><strong>개인정보 보호:</strong> 계좌번호·비밀번호·은행 로그인 정보는 절대 입력하지 마세요. 모든 데이터는 브라우저에만 저장됩니다.</span>
+      <span class="notice-item"><strong>사지방 이용 팁:</strong> PC 재부팅 시 데이터가 초기화되므로 종료 전 <button type="button" class="link-btn" data-goto-tab="backup">프로필·백업</button>에서 꼭 백업하세요.</span>
+    </div>
+
+    <!-- 빈 상태일 때 샘플 데이터 안내 -->
+    <div class="welcome-banner hidden" id="welcomeBanner">
+      <div>
+        <strong>처음 오셨나요?</strong> 샘플 데이터를 불러와서 장병내일준비적금과 전역일 자산 전망이 어떻게 보이는지 먼저 체험해 보세요.
+      </div>
+      <div class="welcome-actions">
+        <button type="button" class="btn btn-primary btn-sm" id="btnLoadSampleBanner">샘플 데이터 체험하기</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-goto-tab="backup">직접 프로필 입력</button>
+      </div>
+    </div>
+
+    <!-- ==================== 1. 대시보드 ==================== -->
+    <section class="tab-panel active" id="panel-dashboard" role="tabpanel">
+      <div class="summary-grid">
+        <article class="card stat-card stat-primary">
+          <span class="stat-label">현재 총 자산</span>
+          <strong class="stat-value" id="dashTotalNow">0원</strong>
+          <span class="stat-sub" id="dashTotalSub">예·적금 + 투자 평가액</span>
+        </article>
+
+        <article class="card stat-card">
+          <span class="stat-label">예·적금 (현재 기준)</span>
+          <strong class="stat-value" id="dashSavingsNow">0원</strong>
+          <span class="stat-sub" id="dashSavingsSub">매칭지원금은 만기 시 포함</span>
+        </article>
+
+        <article class="card stat-card">
+          <span class="stat-label">투자 평가액</span>
+          <strong class="stat-value" id="dashInvNow">0원</strong>
+          <span class="stat-sub" id="dashInvSub">손익 0원 (0.00%)</span>
+        </article>
+
+        <article class="card stat-card stat-accent">
+          <span class="stat-label">전역일 예상 총 자산</span>
+          <strong class="stat-value" id="dashProjTotal">-</strong>
+          <span class="stat-sub" id="dashProjSub">전역일을 설정하면 자동 계산됩니다</span>
+        </article>
+      </div>
+
+      <!-- 전역일 예상 자산 상세 카드 -->
+      <article class="card projection-card">
+        <div class="card-header">
+          <div>
+            <h2>전역일 예상 자산 상세</h2>
+            <p class="card-desc" id="projDateLabel">전역일 기준 예상 만기 수령액(매칭지원금 포함) + 투자 예상액</p>
+          </div>
+          <label class="inline-control">
+            <span>투자 연 예상 수익률</span>
+            <div class="input-suffix">
+              <input type="number" id="assumedReturnInput" step="0.5" min="-50" max="100" value="0">
+              <span>%</span>
+            </div>
+          </label>
+        </div>
+
+        <div class="proj-breakdown" id="projBreakdown">
+          <!-- JS로 렌더링 -->
+        </div>
+
+        <div class="savings-rate-bar hidden" id="savingsRateBox">
+          <!-- 월급 입력 시 저축률 표시 -->
+        </div>
+      </article>
+
+      <!-- 차트 2열 -->
+      <div class="charts-grid">
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2>자산 비중</h2>
+              <p class="card-desc">현재 기준 예·적금 vs 투자</p>
+            </div>
+          </div>
+          <div id="donutChartContainer"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2>자산 추이</h2>
+              <p class="card-desc">직접 기록한 월별 스냅샷 변화</p>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" id="btnQuickSnapshot">+ 오늘 스냅샷 기록</button>
+          </div>
+          <div id="dashLineChartContainer"></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ==================== 2. 적금·예금 ==================== -->
+    <section class="tab-panel" id="panel-savings" role="tabpanel">
+      <div id="militaryWarnings" class="alert-box alert-warn hidden" role="alert"></div>
+
+      <div class="section-header">
+        <div>
+          <h2>적금 · 예금 관리</h2>
+          <p class="card-desc">장병내일준비적금(정부 매칭지원금 포함), 일반 적금, 정기예금을 함께 관리합니다.</p>
+        </div>
+        <button type="button" class="btn btn-primary" id="btnToggleSavingsForm">+ 계좌 추가</button>
+      </div>
+
+      <!-- 계좌 추가/수정 폼 -->
+      <form class="card form-card hidden" id="savingsForm">
+        <h3 id="savingsFormTitle">새 적금·예금 추가</h3>
+        <input type="hidden" id="savId">
+
+        <div class="form-grid">
+          <label class="field">
+            <span>상품 종류 *</span>
+            <select id="savType" required>
+              <option value="military">장병내일준비적금 (매칭지원금 + 비과세)</option>
+              <option value="installment">일반 적금</option>
+              <option value="deposit">정기예금 (목돈 일시 예치)</option>
+            </select>
+          </label>
+
+          <label class="field">
+            <span>별칭 / 상품명 * (계좌번호 입력 금지)</span>
+            <input type="text" id="savName" placeholder="예: 장병적금 KB" required maxlength="40">
+          </label>
+
+          <label class="field">
+            <span>은행명 (선택 · 은행별 한도 확인용)</span>
+            <input type="text" id="savBank" placeholder="예: 국민은행" maxlength="20">
+          </label>
+
+          <label class="field" id="savMonthlyWrap">
+            <span>월 납입액 (원) *</span>
+            <input type="number" id="savMonthly" min="0" step="10000" placeholder="예: 300000">
+          </label>
+
+          <label class="field hidden" id="savPrincipalWrap">
+            <span>예치 원금 (원) *</span>
+            <input type="number" id="savPrincipal" min="0" step="10000" placeholder="예: 1000000">
+          </label>
+
+          <label class="field">
+            <span>가입일(시작일) *</span>
+            <input type="date" id="savStart" required>
+          </label>
+
+          <label class="field">
+            <span>만기일 *</span>
+            <input type="date" id="savMaturity" required>
+          </label>
+
+          <label class="field">
+            <span>연 이율 (%) *</span>
+            <input type="number" id="savRate" min="0" max="30" step="0.05" value="5.0" required>
+          </label>
+
+          <label class="field">
+            <span>이자 과세 유형</span>
+            <select id="savTaxType">
+              <option value="taxfree">비과세 (0%)</option>
+              <option value="normal">일반과세 (15.4%)</option>
+              <option value="preferential">세금우대 (9.5%)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">저장</button>
+          <button type="button" class="btn btn-ghost" id="btnCancelSavings">취소</button>
+        </div>
+      </form>
+
+      <!-- 계좌 목록 -->
+      <div id="savingsList" class="card-list"></div>
+
+      <!-- 장병내일준비적금 안내 및 면책 고지 -->
+      <article class="card disclaimer-card">
+        <h3>장병내일준비적금 계산 기준 및 유의사항</h3>
+        <ul class="info-list" id="militaryRuleList">
+          <!-- js/config.js 기반으로 렌더링 -->
+        </ul>
+        <p class="disclaimer-note">
+          ※ 본 계산기는 참고용 시뮬레이션입니다. 실제 이자·매칭지원금은 은행별 일할계산·우대금리 조건 및 정부 예산·법령 개정에 따라 달라질 수 있습니다.
+          규정이 바뀌면 코드의 <code>js/config.js</code> 파일 숫자만 수정하면 바로 반영됩니다.
+        </p>
+        <div class="source-links" id="militarySources"></div>
+      </article>
+    </section>
+
+    <!-- ==================== 3. 투자 ==================== -->
+    <section class="tab-panel" id="panel-investments" role="tabpanel">
+      <div class="section-header">
+        <div>
+          <h2>투자 포트폴리오</h2>
+          <p class="card-desc">주식, ETF, 코인 등 보유 종목의 원금과 현재 평가액을 직접 입력해 수익률을 추적합니다.</p>
+        </div>
+        <button type="button" class="btn btn-primary" id="btnToggleInvForm">+ 종목 추가</button>
+      </div>
+
+      <!-- 투자 요약 바 -->
+      <div class="mini-stats" id="invSummaryBar">
+        <div class="mini-stat"><span>총 투자 원금</span><strong id="invTotalInvested">0원</strong></div>
+        <div class="mini-stat"><span>총 평가금액</span><strong id="invTotalValue">0원</strong></div>
+        <div class="mini-stat"><span>평가 손익</span><strong id="invTotalProfit">0원</strong></div>
+        <div class="mini-stat"><span>총 수익률</span><strong id="invTotalPct">-</strong></div>
+      </div>
+
+      <!-- 종목 추가/수정 폼 -->
+      <form class="card form-card hidden" id="invForm">
+        <h3 id="invFormTitle">새 투자 종목 추가</h3>
+        <input type="hidden" id="invId">
+
+        <div class="form-grid">
+          <label class="field">
+            <span>종목명 *</span>
+            <input type="text" id="invName" placeholder="예: TIGER 미국S&P500" required maxlength="40">
+          </label>
+
+          <label class="field">
+            <span>카테고리</span>
+            <select id="invCategory">
+              <option value="ETF">ETF</option>
+              <option value="주식">주식</option>
+              <option value="코인">코인</option>
+              <option value="채권/펀드">채권/펀드</option>
+              <option value="기타">기타</option>
+            </select>
+          </label>
+
+          <label class="field">
+            <span>입력 방식</span>
+            <select id="invMode">
+              <option value="amount">금액 직접 입력 (원금 / 현재 평가액)</option>
+              <option value="qty">수량 × 단가 입력 (수량 / 평단가 / 현재가)</option>
+            </select>
+          </label>
+
+          <!-- 금액 직접 입력 필드 -->
+          <label class="field" id="invInvestedWrap">
+            <span>투자 원금 (원) *</span>
+            <input type="number" id="invInvested" min="0" step="1000" placeholder="예: 1000000">
+          </label>
+
+          <label class="field" id="invCurrentValWrap">
+            <span>현재 평가금액 (원) *</span>
+            <input type="number" id="invCurrentVal" min="0" step="1000" placeholder="예: 1120000">
+          </label>
+
+          <!-- 수량×단가 입력 필드 -->
+          <label class="field hidden" id="invQtyWrap">
+            <span>보유 수량 *</span>
+            <input type="number" id="invQty" min="0" step="any" placeholder="예: 10">
+          </label>
+
+          <label class="field hidden" id="invAvgPriceWrap">
+            <span>평균 매수가 (원) *</span>
+            <input type="number" id="invAvgPrice" min="0" step="any" placeholder="예: 18500">
+          </label>
+
+          <label class="field hidden" id="invCurPriceWrap">
+            <span>현재가 (원) *</span>
+            <input type="number" id="invCurPrice" min="0" step="any" placeholder="예: 20400">
+          </label>
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">저장</button>
+          <button type="button" class="btn btn-ghost" id="btnCancelInv">취소</button>
+        </div>
+      </form>
+
+      <!-- 종목 목록 -->
+      <div id="invList" class="card-list"></div>
+    </section>
+
+    <!-- ==================== 4. 자산 기록 (스냅샷) ==================== -->
+    <section class="tab-panel" id="panel-history" role="tabpanel">
+      <div class="section-header">
+        <div>
+          <h2>월별 자산 스냅샷</h2>
+          <p class="card-desc">매달 월급날이나 말일에 자산 스냅샷을 남겨두면 성장 추이를 그래프로 볼 수 있습니다.</p>
+        </div>
+        <button type="button" class="btn btn-primary" id="btnRecordNowHistory">+ 오늘 자산 자동 기록</button>
+      </div>
+
+      <article class="card">
+        <h3>자산 성장 그래프</h3>
+        <div id="historyLineChartContainer"></div>
+      </article>
+
+      <!-- 수동 스냅샷 추가 폼 -->
+      <form class="card form-card" id="snapshotForm">
+        <h3>스냅샷 직접 추가 (과거 기록 보충용)</h3>
+        <div class="form-grid">
+          <label class="field">
+            <span>날짜 *</span>
+            <input type="date" id="snapDate" required>
+          </label>
+          <label class="field">
+            <span>예·적금 합계 (원) *</span>
+            <input type="number" id="snapSavings" min="0" step="10000" required placeholder="예: 3500000">
+          </label>
+          <label class="field">
+            <span>투자 평가액 합계 (원) *</span>
+            <input type="number" id="snapInvestments" min="0" step="10000" required placeholder="예: 1500000">
+          </label>
+          <label class="field">
+            <span>메모 (선택)</span>
+            <input type="text" id="snapNote" placeholder="예: 일병 진급 월급" maxlength="40">
+          </label>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">스냅샷 추가</button>
+        </div>
+      </form>
+
+      <!-- 기록 테이블 -->
+      <article class="card">
+        <h3>기록 목록</h3>
+        <div class="table-wrap" id="snapshotTableWrap"></div>
+      </article>
+    </section>
+
+    <!-- ==================== 5. 프로필·백업 ==================== -->
+    <section class="tab-panel" id="panel-backup" role="tabpanel">
+      <div class="backup-grid">
+        <!-- 프로필 설정 -->
+        <form class="card form-card" id="profileForm">
+          <h2>군 복무 프로필</h2>
+          <p class="card-desc">입대일과 전역일을 입력하면 D-day, 복무 진행률, 전역일 예상 총 자산이 자동 계산됩니다.</p>
+
+          <div class="form-stack">
+            <label class="field">
+              <span>입대일</span>
+              <input type="date" id="profEnlist">
+            </label>
+            <label class="field">
+              <span>전역일</span>
+              <input type="date" id="profDischarge">
+            </label>
+            <label class="field">
+              <span>월급 (원 · 선택 사항)</span>
+              <input type="number" id="profMonthlyPay" min="0" step="10000" placeholder="예: 1000000 (저축률 계산에 사용)">
+            </label>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary">프로필 저장</button>
+          </div>
+        </form>
+
+        <!-- 사지방 백업 / 복원 -->
+        <article class="card">
+          <h2>데이터 백업 및 복원 (사지방 필수!)</h2>
+          <div class="alert-box alert-info">
+            <strong>사지방 PC는 재부팅하면 저장 데이터가 모두 사라집니다.</strong><br>
+            사용을 마치기 전에 아래 <strong>JSON 파일 저장</strong> 또는 <strong>백업 텍스트 복사</strong>로 개인 메일·메모장·카톡(나에게 보내기) 등에 보관해 두세요.
+          </div>
+
+          <div class="backup-section">
+            <h3>방법 1. JSON 파일로 저장 / 불러오기</h3>
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary" id="btnExportFile">JSON 파일 다운로드</button>
+              <label class="btn btn-secondary file-btn">
+                JSON 파일 불러오기
+                <input type="file" id="importFileInput" accept=".json,application/json" hidden>
+              </label>
+            </div>
+          </div>
+
+          <div class="backup-section">
+            <h3>방법 2. 텍스트로 복사 / 붙여넣기 (파일 저장이 막혀있을 때)</h3>
+            <p class="card-desc">아래 칸의 텍스트를 복사해 보관하거나, 보관해 둔 텍스트를 붙여넣고 복원 버튼을 누르세요.</p>
+            <textarea id="backupTextarea" rows="5" class="backup-textarea" placeholder="여기에 백업 JSON 텍스트가 표시됩니다. 복원할 때는 저장해 둔 텍스트를 붙여넣으세요."></textarea>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary" id="btnGenerateText">현재 데이터 텍스트 만들기</button>
+              <button type="button" class="btn btn-secondary" id="btnCopyText">복사하기</button>
+              <button type="button" class="btn btn-primary" id="btnRestoreText">텍스트로 복원</button>
+            </div>
+          </div>
+
+          <div class="backup-section danger-zone">
+            <h3>체험 및 초기화</h3>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary" id="btnLoadSample">샘플 데이터 불러오기</button>
+              <button type="button" class="btn btn-danger" id="btnResetAll">모든 데이터 초기화</button>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <div class="container">
+      <p>군 생활 자산 대시보드 · 순수 HTML/CSS/JS (외부 서버 전송 없음 · 오프라인 동작)</p>
+    </div>
+  </footer>
+
+  <!-- 토스트 알림 -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/calc.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
